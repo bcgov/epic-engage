@@ -173,6 +173,15 @@ def test_rejected_mail_body_shows_review_note(session, engagement_status):  # py
     assert 'Please remove the phone number.' in mail['html_body']
 
 
+@pytest.mark.parametrize('engagement_status', [EngagementStatus.Published.value, EngagementStatus.Closed.value])
+def test_rejected_mail_body_signs_with_team_name(session, engagement_status):  # pylint:disable=unused-argument
+    """Assert that the fallback rejection mail is signed with the tenant's team name."""
+    mail = _reject_with_review_note(engagement_status, 'note')
+
+    assert mail['args']['tenant_name']
+    assert f"<p>The {mail['args']['tenant_name']} Team</p>" in mail['html_body']
+
+
 def test_rejected_mail_body_links_to_edit_page(session):  # pylint:disable=unused-argument
     """Assert that the fallback rejection mail links to the page where the comment can be edited."""
     mail = _reject_with_review_note(EngagementStatus.Published.value, 'note')
