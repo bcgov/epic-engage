@@ -409,17 +409,7 @@ class SubmissionService:
             'tenant_name': tenant_name,
             'email_environment': email_environment,
         }
-        body = template.render(
-            engagement_name=args.get('engagement_name'),
-            survey_name=args.get('survey_name'),
-            has_personal_info=args.get('has_personal_info'),
-            has_profanity=args.get('has_profanity'),
-            has_other_reason=args.get('has_other_reason'),
-            other_reason=args.get('other_reason'),
-            review_note=args.get('review_note'),
-            end_date=args.get('end_date'),
-            email_environment=args.get('email_environment'),
-        )
+        body = template.render(**args)
         return template_id, subject, body, args
 
     @staticmethod
