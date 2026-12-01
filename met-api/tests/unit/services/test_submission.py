@@ -20,14 +20,17 @@ from unittest.mock import patch
 import pytest
 
 from met_api.constants.comment_status import Status
+from met_api.constants.engagement_status import Status as EngagementStatus
+from met_api.constants.staff_note_type import StaffNoteType
 from met_api.schemas.submission import SubmissionSchema
 from met_api.services import authorization
 from met_api.services.comment_service import CommentService
 from met_api.services.email_verification_service import EmailVerificationService
 from met_api.services.submission_service import SubmissionService
+from met_api.utils import notification
 from tests.utilities.factory_utils import (
     factory_comment_model, factory_email_verification, factory_engagement_setting_model, factory_participant_model,
-    factory_staff_user_model, factory_submission_model, factory_survey_and_eng_model)
+    factory_staff_user_model, factory_submission_model, factory_survey_and_eng_model, set_global_tenant)
 
 
 def test_create_submission(session):  # pylint:disable=unused-argument
@@ -139,6 +142,52 @@ def test_review_comment_keeps_is_resubmission_flag(client, jwt, session, monkeyp
 
         assert submission_record.get('comment_status_id') == Status.Approved.value
         assert submission_record.get('is_resubmission') is True
+
+
+def _reject_with_review_note(engagement_status, note):
+    """Reject a comment with a review note and return the mail send_email got."""
+    set_global_tenant()
+    admin_user = factory_staff_user_model(3)
+    participant = factory_participant_model()
+    survey, eng = factory_survey_and_eng_model()
+    eng.status_id = engagement_status
+    eng.save()
+    submission = factory_submission_model(survey.id, eng.id, participant.id)
+    factory_comment_model(survey.id, submission.id)
+    review = {
+        'status_id': Status.Rejected.value,
+        'has_personal_info': True,
+        'staff_note': [{'note': note, 'note_type': StaffNoteType.Review.name}],
+    }
+    with patch.object(authorization, 'check_auth', return_value=True), \
+            patch.object(notification, 'send_email') as mock_mail:
+        SubmissionService().review_comment(submission.id, review, admin_user.external_id)
+    return mock_mail.call_args.kwargs
+
+
+@pytest.mark.parametrize('engagement_status', [EngagementStatus.Published.value, EngagementStatus.Closed.value])
+def test_rejected_mail_body_shows_review_note(session, engagement_status):  # pylint:disable=unused-argument
+    """Assert that the fallback rejection mail shows the staff review note."""
+    mail = _reject_with_review_note(engagement_status, 'Please remove the phone number.')
+
+    assert 'Please remove the phone number.' in mail['html_body']
+
+
+@pytest.mark.parametrize('engagement_status', [EngagementStatus.Published.value, EngagementStatus.Closed.value])
+def test_rejected_mail_body_signs_with_team_name(session, engagement_status):  # pylint:disable=unused-argument
+    """Assert that the fallback rejection mail is signed with the tenant's team name."""
+    mail = _reject_with_review_note(engagement_status, 'note')
+
+    assert mail['args']['tenant_name']
+    assert f"<p>The {mail['args']['tenant_name']} Team</p>" in mail['html_body']
+
+
+def test_rejected_mail_body_links_to_edit_page(session):  # pylint:disable=unused-argument
+    """Assert that the fallback rejection mail links to the page where the comment can be edited."""
+    mail = _reject_with_review_note(EngagementStatus.Published.value, 'note')
+
+    assert mail['args']['submission_url']
+    assert f"href='{mail['args']['submission_url']}'" in mail['html_body']
 
 
 def test_auto_approval_of_submissions_without_comment(session):  # pylint:disable=unused-argument
