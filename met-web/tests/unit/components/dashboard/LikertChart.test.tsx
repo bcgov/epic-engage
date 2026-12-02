@@ -363,12 +363,13 @@ describe('LikertChart', () => {
 });
 
 describe('formatScore', () => {
-    it('signs and rounds to one decimal place', () => {
-        expect(formatScore(1.36)).toBe('+1.4 weighted score');
-        expect(formatScore(-0.31)).toBe('-0.3 weighted score');
+    it('rounds to one decimal place and signs only negatives', () => {
+        expect(formatScore(1.36)).toBe('Rank score = 1.4');
+        expect(formatScore(-0.31)).toBe('Rank score = -0.3');
     });
 
-    it('never shows a negative zero', () => {
-        expect(formatScore(-0.04)).toBe('+0.0 weighted score');
+    it('shows zero unsigned, never as a negative zero', () => {
+        expect(formatScore(0)).toBe('Rank score = 0.0');
+        expect(formatScore(-0.04)).toBe('Rank score = 0.0');
     });
 });

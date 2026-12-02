@@ -77,7 +77,7 @@ const RespondentCount = ({ count }: { count?: number }) => {
     if (!count) {
         return <TitleGap />;
     }
-    return <MetDescription sx={{ mb: '18px' }}>{count.toLocaleString()} respondents</MetDescription>;
+    return <MetDescription sx={{ mb: '18px' }}>{count.toLocaleString()} unique respondents</MetDescription>;
 };
 
 // A matrix question (simplesurvey/simpleranking) whose analytics rows were synced by an

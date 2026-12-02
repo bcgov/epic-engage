@@ -166,6 +166,21 @@ describe('SurveyResultsCharts', () => {
         expect(screen.getByTestId('donut-chart')).toHaveTextContent('9');
     });
 
+    it('labels the matrix respondent count as unique respondents', () => {
+        const likert: TypedSurveyData = {
+            label: 'How satisfied are you?',
+            position: 0,
+            key: 'simplesurvey1',
+            type: 'simplesurvey',
+            respondent_count: 1204,
+            result: [{ label: 'Community engagement', pcts: [10, 90], n: 10 }],
+        };
+        setupHooks({ data: { data: [likert] } });
+        render(<SurveyResultsCharts engagement={openEngagement} engagementIsLoading={false} dashboardType="public" />);
+
+        expect(screen.getByText('1,204 unique respondents')).toBeInTheDocument();
+    });
+
     it('routes checkbox and free-text questions to their dedicated chart components', () => {
         const checkboxQuestion: TypedSurveyData = {
             label: 'Pick your interests',

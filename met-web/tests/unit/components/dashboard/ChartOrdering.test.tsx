@@ -117,8 +117,8 @@ describe('LikertChart', () => {
         render(<LikertChart data={rows} axisLabels={axisLabels} />);
 
         expect(screen.getAllByTestId('likert-weighted-score').map((t) => t.textContent)).toEqual([
-            '+1.6 weighted score',
-            '+0.3 weighted score',
+            'Rank score = 1.6',
+            'Rank score = 0.3',
         ]);
     });
 

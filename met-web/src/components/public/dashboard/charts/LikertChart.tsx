@@ -139,10 +139,10 @@ function wrapLabel(label: string, maxWidth = LABEL_MAX_W, maxLines = LABEL_MAX_L
     return lines;
 }
 
-// Round before picking the sign, so a score just under zero reads "+0.0", never "-0.0".
+// Only negatives carry a sign. Round first, so a score just under zero reads "0.0", never "-0.0".
 export function formatScore(score: number): string {
     const rounded = Math.round(score * 10) / 10;
-    return `${rounded >= 0 ? '+' : ''}${rounded.toFixed(1)} weighted score`;
+    return `Rank score = ${(rounded || 0).toFixed(1)}`;
 }
 
 interface LikertChartProps {
