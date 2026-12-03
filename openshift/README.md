@@ -236,6 +236,115 @@ IFS= read -rsp 'EMAIL_SECRET_KEY: ' KEY; echo
 if [ -n "$KEY" ]; then printf '%s' "$KEY" | oc create secret generic met-email-key -n <namespace> --from-file=EMAIL_SECRET_KEY=/dev/stdin; else echo 'Value empty. Secret not created.'; fi; unset KEY
 ```
 
+### Send mail through eagle-notify
+
+This section moves prod ENGAGE mail (met-api and met-cron) from the GC Notify relay `notify-api` to Eagle Notify, and back. The switch is one ConfigMap key in each app.
+
+When `EAGLE_NOTIFY_EMAIL_ENDPOINT` is non-empty, the app posts there with the EPIC service account (`EPIC_*` keys of Secret `epic-keycloak-details`). When it is empty, the app posts to `NOTIFICATIONS_EMAIL_ENDPOINT` (the `notify-api` relay) with the MET service account token.
+
+Rollback sets the key to empty and restarts. It works only while all of these hold:
+
+- `NOTIFICATIONS_EMAIL_ENDPOINT` is set in both ConfigMaps.
+- Deployment `notify-api` is up.
+- GC Notify still accepts its key.
+- `MET_ADMIN_CLIENT_ID`, `MET_ADMIN_CLIENT_SECRET` and `JWT_OIDC_ISSUER` reach the met-cron container. The met-cron chart sets none of them. Without them every met-cron mail job fails with `Missing required parameters` before it reaches `notify-api`.
+
+If a check in step 3 fails, rollback is not available for met-cron. Decide before step 4.
+
+Do not run `helm upgrade` with a `values.prod.yaml` for these charts before the switch or before Secret `met-email-key` exists. The values file sets the Eagle Notify endpoint, so mail would switch early.
+
+The upgrade also removes `EMAIL_SECRET_KEY` from the `met-api` ConfigMap, and the pods read it from `met-email-key`, so they fail without that Secret. No deploy workflow or `openshift/deploy.sh` runs helm.
+
+Every read below prints names only, never values.
+
+1. Check access. Expect Deployments for all three apps.
+
+    ```bash
+    oc login --web https://api.gold.devops.gov.bc.ca:6443
+    oc whoami
+    oc get deploy,dc -n c72cba-prod | grep -E 'met-(api|cron)|notify-api'
+    helm list -n c72cba-prod
+    ```
+
+1. Read the config. The two `jsonpath` ConfigMap reads print non-secret URLs.
+
+    ```bash
+    oc get cm met-api -n c72cba-prod -o go-template='{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}'
+    oc get cm met-cron -n c72cba-prod -o go-template='{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}'
+    oc get cm met-api -n c72cba-prod -o jsonpath='{.data.NOTIFICATIONS_EMAIL_ENDPOINT}{"\n"}'
+    oc get cm met-cron -n c72cba-prod -o jsonpath='{.data.NOTIFICATIONS_EMAIL_ENDPOINT}{"\n"}'
+    oc get secret epic-keycloak-details -n c72cba-prod -o go-template='{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}'
+    oc get deploy met-api -n c72cba-prod -o jsonpath='{.spec.template.spec.containers[?(@.name=="met-api")].envFrom[*].secretRef.name}{"\n"}'
+    oc get deploy met-cron -n c72cba-prod -o jsonpath='{.spec.template.spec.containers[?(@.name=="met-cron")].env[*].name}{"\n"}'
+    oc get deploy met-cron -n c72cba-prod -o jsonpath='{.spec.template.spec.containers[?(@.name=="met-cron")].envFrom[*].configMapRef.name}{"\n"}'
+    oc get secret met-email-key -n c72cba-prod
+    ```
+
+    The Secret must list `EPIC_KEYCLOAK_SERVICE_ACCOUNT_ID`, `EPIC_KEYCLOAK_SERVICE_ACCOUNT_SECRET`, `EPIC_KC_CLIENT_ID` and `EPIC_JWT_OIDC_ISSUER`.
+
+    met-api passes when its `envFrom` lists `epic-keycloak-details`; its env names never list the `EPIC_*` keys. met-cron passes when its env names list the same four keys and its `envFrom` lists `met-cron`. The met-cron env entries are `optional`, so the Secret key list is the real check.
+
+1. Check rollback.
+
+    ```bash
+    oc logs deploy/notify-api -n c72cba-prod --since=72h | grep -ci error
+    oc exec deploy/met-cron -c met-cron -n c72cba-prod -- sh -c 'env | cut -d= -f1 | grep -E "^(MET_ADMIN_CLIENT_ID|MET_ADMIN_CLIENT_SECRET|JWT_OIDC_ISSUER)$"'
+    oc get pods -n c72cba-prod | grep met-patroni16
+    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from job_run_log where job_name = 'PUBLISH_EMAIL' and started_at > (now() at time zone 'utc') - interval '72 hours' order by started_at desc limit 10"
+    ```
+
+    Expect a low error count, three names from `env`, and `PUBLISH_EMAIL` rows with `success` `t`. A missing name means met-cron cannot roll back.
+
+    Confirm the database pod, container, database name and schema on the day (`\dt *.job_run_log`): this repo does not define them.
+
+1. Switch both apps in one go.
+
+    ```bash
+    oc patch cm met-api -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":"https://epic-notify-api-prod.azurewebsites.net/api/messages","CLOSED_ENGAGEMENT_REJECTED_EMAIL_TEMPLATE_ID":"e942dea1-094e-4021-9aac-21a0ac1f240d"}}'
+    oc patch cm met-cron -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":"https://epic-notify-api-prod.azurewebsites.net/api/messages"}}'
+    oc rollout restart deployment/met-api deployment/met-cron -n c72cba-prod
+    oc rollout status deployment/met-api -n c72cba-prod
+    oc rollout status deployment/met-cron -n c72cba-prod
+    oc exec deploy/met-cron -c met-cron -n c72cba-prod -- printenv EAGLE_NOTIFY_EMAIL_ENDPOINT
+    ```
+
+    Only met-api reads the template id.
+
+1. Send one mail from met-api to yourself with the access-request template. Replace `<your address>` in both places. No exception means Eagle Notify accepted it (an invalid address returns quietly), and the prod Notify staff site shows Delivered.
+
+    ```bash
+    oc exec deploy/met-api -c met-api -n c72cba-prod -- python -c "
+    from met_api import create_app
+    from met_api.config import get_gc_notify_config
+    from met_api.utils.notification import send_email
+    app = create_app()
+    with app.app_context():
+        args = {'first_name': 'Test', 'last_name': 'Mail', 'username': 'test', 'email_address': '<your address>', 'grant_access_url': 'https://example.invalid', 'email_environment': 'Switch-over test'}
+        send_email('Eagle Notify switch-over test', '<your address>', '<p>Switch-over test.</p>', args, get_gc_notify_config('ACCESS_REQUEST_EMAIL_TEMPLATE_ID'))
+        print('sent')
+    "
+    ```
+
+1. Watch the first met-cron runs. `PUBLISH_EMAIL` runs every 5 minutes. `CLOSING_SOON_EMAIL` runs at 16:00 daily (UTC in `met-cron/cron/crontab`; confirm the pod time zone). Clean is `success` `t`.
+
+    ```bash
+    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from job_run_log order by started_at desc limit 10"
+    ```
+
+1. Roll back: empty the key on both ConfigMaps and restart. 
+
+    ```bash
+    oc patch cm met-api -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":""}}'
+    oc patch cm met-cron -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":""}}'
+    oc rollout restart deployment/met-api deployment/met-cron -n c72cba-prod
+    oc rollout status deployment/met-api -n c72cba-prod
+    oc rollout status deployment/met-cron -n c72cba-prod
+    ```
+
+    Repeat the mail from step 5 to test met-api. Run the step 6 query after the next `PUBLISH_EMAIL` run to test met-cron. A token error there means the MET keys are missing from met-cron.
+
+1. After a clean run, update the prod ENGAGE sentences in the Eagle-Notify wiki page and mark the `values.prod.yaml` change ready. Keep `notify-api` until the soak ends.
+
 ### Additional NetworkPolicies
 
 Allows the connections between pods whithin the realm (API pods can connect to the database pods):
