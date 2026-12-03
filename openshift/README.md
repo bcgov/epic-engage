@@ -238,26 +238,26 @@ if [ -n "$KEY" ]; then printf '%s' "$KEY" | oc create secret generic met-email-k
 
 ### Send mail through eagle-notify
 
-This section moves prod ENGAGE mail (met-api and met-cron) from the GC Notify relay `notify-api` to Eagle Notify, and back. The switch is one ConfigMap key in each app.
+This section moves prod ENGAGE mail (met-api and met-cron) from the GC Notify relay `notify-api` to Eagle Notify and back. The switch is one ConfigMap key in each app.
 
 When `EAGLE_NOTIFY_EMAIL_ENDPOINT` is non-empty, the app posts there with the EPIC service account (`EPIC_*` keys of Secret `epic-keycloak-details`). When it is empty, the app posts to `NOTIFICATIONS_EMAIL_ENDPOINT` (the `notify-api` relay) with the MET service account token.
 
 Rollback sets the key to empty and restarts. It works only while all of these hold:
 
 - `NOTIFICATIONS_EMAIL_ENDPOINT` is set in both ConfigMaps.
-- Deployment `notify-api` is up.
+- `notify-api` is up.
 - GC Notify still accepts its key.
-- `MET_ADMIN_CLIENT_ID`, `MET_ADMIN_CLIENT_SECRET` and `JWT_OIDC_ISSUER` reach the met-cron container. The met-cron chart sets none of them. Without them every met-cron mail job fails with `Missing required parameters` before it reaches `notify-api`.
+- `MET_ADMIN_CLIENT_ID`, `MET_ADMIN_CLIENT_SECRET` and `JWT_OIDC_ISSUER` reach the met-cron container. The met-cron chart sets none of them, so after rollback every met-cron mail job fails with `Missing required parameters` before reaching `notify-api`.
 
 If a check in step 3 fails, rollback is not available for met-cron. Decide before step 4.
 
-Do not run `helm upgrade` with a `values.prod.yaml` for these charts before the switch or before Secret `met-email-key` exists. The values file sets the Eagle Notify endpoint, so mail would switch early.
+The charts have no `values.prod.yaml`. Do not apply a later one with `helm upgrade` before the switch or before Secret `met-email-key` exists. It would set the Eagle Notify endpoint, so mail would switch early.
 
 The upgrade also removes `EMAIL_SECRET_KEY` from the `met-api` ConfigMap, and the pods read it from `met-email-key`, so they fail without that Secret. No deploy workflow or `openshift/deploy.sh` runs helm.
 
-Every read below prints names only, never values.
+No read below prints a secret value.
 
-1. Check access. Expect Deployments for all three apps.
+1. Check access. Expect Deployments.
 
     ```bash
     oc login --web https://api.gold.devops.gov.bc.ca:6443
@@ -331,7 +331,7 @@ Every read below prints names only, never values.
     oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from job_run_log order by started_at desc limit 10"
     ```
 
-1. Roll back: empty the key on both ConfigMaps and restart. 
+1. Roll back: empty the key on both ConfigMaps and restart.
 
     ```bash
     oc patch cm met-api -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":""}}'
@@ -343,7 +343,7 @@ Every read below prints names only, never values.
 
     Repeat the mail from step 5 to test met-api. Run the step 6 query after the next `PUBLISH_EMAIL` run to test met-cron. A token error there means the MET keys are missing from met-cron.
 
-1. After a clean run, update the prod ENGAGE sentences in the Eagle-Notify wiki page and mark the `values.prod.yaml` change ready. Keep `notify-api` until the soak ends.
+1. After a clean run, update the prod ENGAGE sentences in the Eagle-Notify wiki page. Add a `values.prod.yaml` to both charts with the endpoint and template id, so a later `helm upgrade` keeps them. Keep `notify-api` until the soak ends.
 
 ### Additional NetworkPolicies
 
