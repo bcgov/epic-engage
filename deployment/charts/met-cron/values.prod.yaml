@@ -1,0 +1,35 @@
+image:
+  repository: image-registry.openshift-image-registry.svc:5000/c72cba-tools/met-cron
+  pullPolicy: Always
+  namespace: c72cba-tools
+  tag: "prod"
+
+replicaCount: 1
+
+resources:
+  cpu:
+    limit: 1000m
+    request: 100m
+  memory:
+    limit: 512Mi
+    request: 100Mi
+
+service:
+  type: ClusterIP
+  port: 8080
+  targetPort: 8080
+
+configMapData:
+  EMAIL_ENVIRONMENT: ''
+  ENGAGEMENT_CLOSEOUT_EMAIL_TEMPLATE_ID: b7ea041b-fc30-4ad3-acb2-82119dd4f95d
+  ENGAGEMENT_CLOSING_SOON_EMAIL_TEMPLATE_ID: 30344886-ea33-4ca2-83e1-e5ebe9c3457d
+  IS_SINGLE_TENANT_ENVIRONMENT: 'true'
+  NOTIFICATIONS_EMAIL_ENDPOINT: 'https://epic-engage-notify-api-prod.apps.gold.devops.gov.bc.ca/api/v1/notifications/email'
+  EAGLE_NOTIFY_EMAIL_ENDPOINT: 'https://epic-notify-api-prod.azurewebsites.net/api/messages'
+  N_DAYS: '14'
+  OFFSET_DAYS: '2'
+  PUBLISH_ENGAGEMENT_EMAIL_TEMPLATE_ID: 7bf2ffcd-d69e-4c3f-9aa0-e8e89b491e92
+  SITE_URL: 'https://engage.eao.gov.bc.ca'
+  # Comment period push: eagle, both or demi. DEMI_API_KEY comes from the demi-api-details secret.
+  EPIC_SYNC_TARGET: 'eagle'
+  DEMI_API_URL: ''
