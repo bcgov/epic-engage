@@ -28,7 +28,8 @@ configMapData:
   KEYCLOAK_URL: 'https://test.loginproxy.gov.bc.ca/auth'
   PENGUIN_ANALYTICS_URL: 'https://penguin-analytics-api-c72cba-test.apps.gold.devops.gov.bc.ca/analytics'
   EAO_VERIFICATION_EMAIL_TEMPLATE_ID: c4cc1633-321a-4400-8a22-272acecd836a
-  ACCESS_REQUEST_EMAIL_ADDRESS: carly.greenehill@gov.bc.ca
+  # Empty: met-web sends staff without access to EPIC.centre, which emails the admins
+  ACCESS_REQUEST_EMAIL_ADDRESS: ""
   SUBSCRIBE_EMAIL_TEMPLATE_ID: 9cd4942b-8ac9-49ae-a869-c800c57a7472
   ANALYTICS_ENABLED: 'true'
   CLOSED_ENGAGEMENT_REJECTED_EMAIL_TEMPLATE_ID: e942dea1-094e-4021-9aac-21a0ac1f240d

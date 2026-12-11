@@ -10,6 +10,7 @@ interface ImportMetaEnv {
     readonly VITE_REDASH_PUBLIC_URL: string;
     readonly VITE_REDASH_COMMENTS_PUBLIC_URL: string;
     readonly VITE_CENTRE_API_URL: string;
+    readonly VITE_CENTRE_URL: string;
     readonly VITE_PENGUIN_URL: string;
     readonly VITE_PENGUIN_ENABLED: string;
     readonly VITE_DEFAULT_TENANT: string;
