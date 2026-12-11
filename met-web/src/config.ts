@@ -54,6 +54,8 @@ const PUBLIC_URL = localStorage.getItem('met-public-url') || getEnv('VITE_PUBLIC
 const REDASH_DASHBOARD_URL = getEnv('VITE_REDASH_PUBLIC_URL');
 const REDASH_CMNTS_DASHBOARD_URL = getEnv('VITE_REDASH_COMMENTS_PUBLIC_URL');
 const CENTRE_API_URL = getEnv('VITE_CENTRE_API_URL');
+// EPIC.centre's site, where staff without access are sent to request it
+const CENTRE_URL = getEnv('VITE_CENTRE_URL');
 
 // adding localStorage to access the MET Analytics API from external sources(eg: web-components)
 const ANALYTICS_API_URL = localStorage.getItem('analytics-api-url') || getEnv('VITE_ANALYTICS_API_URL');
@@ -95,6 +97,7 @@ export const AppConfig = {
     redashDashboardUrl: REDASH_DASHBOARD_URL,
     redashCmntsDashboardUrl: REDASH_CMNTS_DASHBOARD_URL,
     centreApiUrl: CENTRE_API_URL,
+    centreUrl: CENTRE_URL,
     penguinUrl: PENGUIN_ANALYTICS_URL,
     penguinEnabled: PENGUIN_ENABLED,
     keycloak: {

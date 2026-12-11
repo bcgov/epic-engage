@@ -20,6 +20,7 @@ from faker import Faker
 import pytest
 
 from met_api.schemas.staff_user import StaffUserSchema
+from met_api.services import staff_user_service
 from met_api.services.staff_user_service import StaffUserService
 from tests.utilities.factory_scenarios import TestUserInfo
 from tests.utilities.factory_utils import factory_staff_user_model, set_global_tenant
@@ -56,6 +57,24 @@ def test_create_user(client, jwt, session, notify_mock, ):  # pylint:disable=unu
     new_user = StaffUserService().create_or_update_user(user_schema)
     assert new_user.external_id == external_id
     assert new_user.first_name == user_data['first_name']
+
+
+@pytest.mark.parametrize('address, emails_sent', [('admins@gov.bc.ca', 1), ('', 0)])
+# pylint: disable-next=unused-argument,too-many-arguments,too-many-positional-arguments
+def test_create_user_access_request_email(client, jwt, session, monkeypatch, address, emails_sent):
+    """Assert that a new user without roles emails the admins only when an address is set."""
+    set_global_tenant()
+    # Patch the lookup, not a config dict: test_configuration reloads met_api.config
+    real_config = staff_user_service.get_gc_notify_config
+    monkeypatch.setattr(staff_user_service, 'get_gc_notify_config',
+                        lambda key: address if key == 'ACCESS_REQUEST_EMAIL_ADDRESS' else real_config(key))
+    sent = []
+    monkeypatch.setattr('met_api.utils.notification.send_email', lambda *args, **kwargs: sent.append(kwargs))
+    user_data = {**TestUserInfo.user_staff_1, 'external_id': str(fake.random_number(digits=5))}
+
+    StaffUserService().create_or_update_user(StaffUserSchema().load(user_data))
+
+    assert len(sent) == emails_sent
 
 
 def test_update_user_email(client, jwt, session, ):  # pylint:disable=unused-argument
