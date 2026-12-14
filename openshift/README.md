@@ -249,6 +249,8 @@ Rollback sets the key to empty and restarts. It works only while all of these ho
 - GC Notify still accepts its key.
 - `MET_ADMIN_CLIENT_ID`, `MET_ADMIN_CLIENT_SECRET` and `JWT_OIDC_ISSUER` reach the met-cron container. The met-cron chart sets none of them, so after rollback every met-cron mail job fails with `Missing required parameters` before reaching `notify-api`.
 
+A met-cron job fails only when it has mail to send. A close-out mail that fails is not sent again, because the engagement is already closed.
+
 If a check in step 3 fails, rollback is not available for met-cron. Decide before step 4.
 
 The charts have no `values.prod.yaml`. Do not apply a later one with `helm upgrade` before the switch or before Secret `met-email-key` exists. It would set the Eagle Notify endpoint, so mail would switch early.
@@ -290,12 +292,12 @@ No read below prints a secret value.
     oc logs deploy/notify-api -n c72cba-prod --since=72h | grep -ci error
     oc exec deploy/met-cron -c met-cron -n c72cba-prod -- sh -c 'env | cut -d= -f1 | grep -E "^(MET_ADMIN_CLIENT_ID|MET_ADMIN_CLIENT_SECRET|JWT_OIDC_ISSUER)$"'
     oc get pods -n c72cba-prod | grep met-patroni16
-    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from job_run_log where job_name = 'PUBLISH_EMAIL' and started_at > (now() at time zone 'utc') - interval '72 hours' order by started_at desc limit 10"
+    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from analytics.job_run_log where job_name = 'PUBLISH_EMAIL' and started_at > (now() at time zone 'utc') - interval '72 hours' order by started_at desc limit 10"
     ```
 
-    Expect a low error count, three names from `env`, and `PUBLISH_EMAIL` rows with `success` `t`. A missing name means met-cron cannot roll back.
+    Expect a low error count, three names from `env`, and `PUBLISH_EMAIL` rows with `success` `t`. A missing name means met-cron cannot roll back. A `PUBLISH_EMAIL` row with `success` `t` also appears when there was nothing to send.
 
-    Confirm the database pod, container, database name and schema on the day (`\dt *.job_run_log`): this repo does not define them.
+    Confirm the database pod, container and database name on the day: this repo does not define them.
 
 1. Switch both apps in one go.
 
@@ -325,10 +327,10 @@ No read below prints a secret value.
     "
     ```
 
-1. Watch the first met-cron runs. `PUBLISH_EMAIL` runs every 5 minutes. `CLOSING_SOON_EMAIL` runs at 16:00 daily (UTC in `met-cron/cron/crontab`; confirm the pod time zone). Clean is `success` `t`.
+1. Watch the first met-cron runs. `PUBLISH_EMAIL` runs every 5 minutes. `CLOSING_SOON_EMAIL` runs at 16:00 daily and `ENGAGEMENT_CLOSEOUT` at 17:00 daily (UTC in `met-cron/cron/crontab`; confirm the pod time zone). Clean is `success` `t`.
 
     ```bash
-    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from job_run_log order by started_at desc limit 10"
+    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from analytics.job_run_log order by started_at desc limit 10"
     ```
 
 1. Roll back: empty the key on both ConfigMaps and restart.
@@ -343,7 +345,7 @@ No read below prints a secret value.
 
     Repeat the mail from step 5 to test met-api. Run the step 6 query after the next `PUBLISH_EMAIL` run to test met-cron. A token error there means the MET keys are missing from met-cron.
 
-1. After a clean run, update the prod ENGAGE sentences in the Eagle-Notify wiki page. Add a `values.prod.yaml` to both charts with the endpoint and template id, so a later `helm upgrade` keeps them. Keep `notify-api` until the soak ends.
+1. After a clean run, update the prod ENGAGE sentences in the ENGAGE section of the Subscriptions and mail page, in the Notify section of the EPIC developer docs site. Add a `values.prod.yaml` to both charts with the endpoint and template id, so a later `helm upgrade` keeps them. Keep `notify-api` until the soak ends.
 
 ### Additional NetworkPolicies
 
