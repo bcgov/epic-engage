@@ -327,10 +327,10 @@ No read below prints a secret value.
     "
     ```
 
-1. Watch the first met-cron runs. `PUBLISH_EMAIL` runs every 5 minutes. `CLOSING_SOON_EMAIL` runs at 16:00 daily and `ENGAGEMENT_CLOSEOUT` at 17:00 daily (UTC in `met-cron/cron/crontab`; confirm the pod time zone). Clean is `success` `t`.
+1. Watch the first met-cron runs: `PUBLISH_EMAIL` every 5 minutes, `CLOSING_SOON_EMAIL` at 16:00 daily and `ENGAGEMENT_CLOSEOUT` at 17:00 daily (UTC in `met-cron/cron/crontab`; confirm the pod time zone). The query shows the last run of each mail job; clean is `success` `t`, but a run with nothing to send also shows `t`. To see whether mail was sent, read the `emails:` lines in the met-cron log, which count the mails sent and failed.
 
     ```bash
-    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select job_name, started_at, success, error_type from analytics.job_run_log order by started_at desc limit 10"
+    oc exec met-patroni16-0 -n c72cba-prod -- psql -U postgres -At -d app -c "select distinct on (job_name) job_name, started_at, success, error_type from analytics.job_run_log where job_name in ('PUBLISH_EMAIL', 'CLOSING_SOON_EMAIL', 'ENGAGEMENT_CLOSEOUT') order by job_name, started_at desc"
     ```
 
 1. Roll back: empty the key on both ConfigMaps and restart.
