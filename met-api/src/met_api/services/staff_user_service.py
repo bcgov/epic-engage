@@ -63,7 +63,7 @@ class StaffUserService:
     def _send_access_request_email(user: StaffUserModel) -> None:
         """Send a new user email.Throws error if fails."""
         to_email_address = get_gc_notify_config('ACCESS_REQUEST_EMAIL_ADDRESS')
-        if to_email_address is None:
+        if not to_email_address:
             return
 
         template_id = get_gc_notify_config('ACCESS_REQUEST_EMAIL_TEMPLATE_ID')
