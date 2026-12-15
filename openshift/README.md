@@ -257,6 +257,8 @@ Both charts have a `values.prod.yaml` that sets the Eagle Notify endpoint. After
 
 The upgrade also removes `EMAIL_SECRET_KEY` from the `met-api` ConfigMap, and the pods read it from `met-email-key`, so they fail without that Secret. No deploy workflow or `openshift/deploy.sh` runs helm.
 
+The `met-api` values file leaves `ACCESS_REQUEST_EMAIL_ADDRESS` empty. A prod `met-api` upgrade must pass the live address with `--set configMapData.ACCESS_REQUEST_EMAIL_ADDRESS=<live value>`, read from ConfigMap `met-api`, or the access-request mail stops.
+
 No read below prints a secret value.
 
 1. Check access. Expect Deployments.
