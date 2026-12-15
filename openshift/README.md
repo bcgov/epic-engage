@@ -253,7 +253,7 @@ A met-cron job fails only when it has mail to send. A close-out mail that fails 
 
 If a check in step 3 fails, rollback is not available for met-cron. Decide before step 4.
 
-The charts have no `values.prod.yaml`. Do not apply a later one with `helm upgrade` before the switch or before Secret `met-email-key` exists. It would set the Eagle Notify endpoint, so mail would switch early.
+Both charts have a `values.prod.yaml` that sets the Eagle Notify endpoint. After a rollback, do not run `helm upgrade` with it until you redo the switch, or mail moves back to Eagle Notify.
 
 The upgrade also removes `EMAIL_SECRET_KEY` from the `met-api` ConfigMap, and the pods read it from `met-email-key`, so they fail without that Secret. No deploy workflow or `openshift/deploy.sh` runs helm.
 
@@ -285,6 +285,8 @@ No read below prints a secret value.
     The Secret must list `EPIC_KEYCLOAK_SERVICE_ACCOUNT_ID`, `EPIC_KEYCLOAK_SERVICE_ACCOUNT_SECRET`, `EPIC_KC_CLIENT_ID` and `EPIC_JWT_OIDC_ISSUER`.
 
     met-api passes when its `envFrom` lists `epic-keycloak-details`; its env names never list the `EPIC_*` keys. met-cron passes when its env names list the same four keys and its `envFrom` lists `met-cron`. The met-cron env entries are `optional`, so the Secret key list is the real check.
+
+    Check that the service account in `epic-keycloak-details` matches its sender entry in Eagle Notify, as the Subscriptions and mail page in the Notify section of the EPIC developer docs site describes.
 
 1. Check rollback.
 
@@ -345,7 +347,7 @@ No read below prints a secret value.
 
     Repeat the mail from step 5 to test met-api. Run the step 6 query after the next `PUBLISH_EMAIL` run to test met-cron. A token error there means the MET keys are missing from met-cron.
 
-1. After a clean run, update the prod ENGAGE sentences in the ENGAGE section of the Subscriptions and mail page, in the Notify section of the EPIC developer docs site. Add a `values.prod.yaml` to both charts with the endpoint and template id, so a later `helm upgrade` keeps them. Keep `notify-api` until the soak ends.
+1. After a clean run, update the prod ENGAGE sentences in the ENGAGE section of the Subscriptions and mail page, in the Notify section of the EPIC developer docs site. Keep `notify-api` until the soak ends.
 
 ### Additional NetworkPolicies
 
