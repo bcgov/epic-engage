@@ -263,14 +263,8 @@ class SubmissionService:
     @staticmethod
     def _should_send_email(submission_id: int, staff_comment_details: dict, engagement_id: int) -> bool:
         """Check if an email should be sent for a rejected submission."""
-        # Dont send the mail
-        #   if the comment has threat
-        #   if notify_email is false
-        #   if engagement is unpublished
-        # Send the mail
-        #   if the status of the comment is rejected
-        #      if review note has changed
-        #      if review reason has changed
+        # A threat, notify_email off or an unpublished engagement always blocks the mail.
+        # Otherwise only a rejection with a changed review note or reason sends one.
         if SubmissionService.is_unpublished(engagement_id):
             return False
         if staff_comment_details.get('has_threat') is True:
@@ -321,11 +315,7 @@ class SubmissionService:
             advanced_search_filters: dict,
             include_comments: bool = False,
     ):
-        """Get submissions by survey id paginated.
-
-        Comments come back only for the comment-text listing, which renders them; the
-        review table gets the compact rows.
-        """
+        """Get submissions by survey id paginated, with comments only for the listing that renders their text."""
         if not CommentService.can_view_unapproved_comments(survey_id):
             if 'status' in advanced_search_filters:
                 if advanced_search_filters['status'] in (Status.Rejected.value, Status.Pending.value):
