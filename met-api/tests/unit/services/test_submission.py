@@ -18,16 +18,20 @@ Test suite to ensure that the Submission service routines are working as expecte
 from unittest.mock import patch
 
 import pytest
+from sqlalchemy import event
 
 from met_api.constants.comment_status import Status
 from met_api.constants.engagement_status import Status as EngagementStatus
 from met_api.constants.staff_note_type import StaffNoteType
+from met_api.models.comment import Comment
+from met_api.models.submission import Submission as SubmissionModel
 from met_api.schemas.submission import SubmissionSchema
 from met_api.services import authorization
 from met_api.services.comment_service import CommentService
 from met_api.services.email_verification_service import EmailVerificationService
 from met_api.services.submission_service import SubmissionService
 from met_api.utils import notification
+from tests.utilities.factory_scenarios import TestSurveyInfo
 from tests.utilities.factory_utils import (
     factory_comment_model, factory_email_verification, factory_engagement_setting_model, factory_participant_model,
     factory_staff_user_model, factory_submission_model, factory_survey_and_eng_model, set_global_tenant)
@@ -102,6 +106,64 @@ def test_create_submission_rollback(session):  # pylint:disable=unused-argument
 
         # Submission_id should still be None
         assert actual_email_verification.get('submission_id') is None
+
+
+def _survey_response(send_report):
+    """Set up a survey with a comment question and return a participant's link token and response."""
+    set_global_tenant()
+    survey, eng = factory_survey_and_eng_model({
+        **TestSurveyInfo.survey1,
+        'form_json': {'display': 'form', 'components': [{'key': 'simpletextarea', 'inputType': 'text'}]},
+    })
+    factory_engagement_setting_model(eng.id, send_report=send_report)
+    email_verification = factory_email_verification(survey.id)
+    email_verification.participant_id = factory_participant_model().id
+    email_verification.save()
+    return email_verification.verification_token, {
+        'submission_json': {'simplepostalcode': 'abc', 'simpletextarea': 'Test Comment'},
+        'survey_id': survey.id,
+    }
+
+
+@pytest.mark.parametrize('owner, failing_step', [
+    (notification, 'send_email'),
+    (SubmissionService, '_render_submission_response_email_template'),
+])
+def test_create_submission_survives_response_mail_failure(session, owner, failing_step):
+    """Assert that the response, its comments and the used link are kept when the response mail fails."""
+    token, submission_request = _survey_response(send_report=True)
+
+    with patch.object(owner, failing_step, side_effect=RuntimeError('mail down')) as mock_step:
+        submission = SubmissionService().create(token, submission_request)
+
+    mock_step.assert_called_once()
+    session.expire_all()
+    assert SubmissionModel.find_by_id(submission.id).survey_id == submission_request['survey_id']
+    assert [comment.text for comment in Comment.get_by_submission(submission.id)] == ['Test Comment']
+    assert EmailVerificationService().get(token)['is_active'] is False
+
+
+def test_response_mail_is_sent_after_commit_with_short_timeout(session):
+    """Assert that the response is committed before its mail goes out, and that the mail waits 10 seconds at most."""
+    token, submission_request = _survey_response(send_report=True)
+    steps = []
+    event.listen(session(), 'after_commit', lambda _: steps.append('commit'))
+
+    with patch.object(notification, 'send_email', autospec=True,
+                      side_effect=lambda **kwargs: steps.append(('mail', kwargs.get('timeout')))):
+        SubmissionService().create(token, submission_request)
+
+    assert steps == ['commit', ('mail', 10)]
+
+
+def test_create_submission_sends_no_mail_without_send_report(session):  # pylint:disable=unused-argument
+    """Assert that no response mail goes out when the engagement has send_report off."""
+    token, submission_request = _survey_response(send_report=False)
+
+    with patch.object(notification, 'send_email') as mock_mail:
+        SubmissionService().create(token, submission_request)
+
+    mock_mail.assert_not_called()
 
 
 def test_review_comment(client, jwt, session, monkeypatch):  # pylint:disable=unused-argument
