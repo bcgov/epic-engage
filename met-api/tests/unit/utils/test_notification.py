@@ -61,10 +61,10 @@ def mail_config(app, monkeypatch):
     return app
 
 
-def _send(app):
+def _send(app, **options):
     with app.app_context(), patch('requests.post') as mock_post:
         mock_post.side_effect = [_token_response('tok-1'), MagicMock()]
-        notification.send_email('Subject', 'person@example.com', '<p>hi</p>', {'a': 1}, 'tpl-1', reference=7)
+        notification.send_email('Subject', 'person@example.com', '<p>hi</p>', {'a': 1}, 'tpl-1', reference=7, **options)
     return mock_post.call_args_list
 
 
@@ -112,6 +112,19 @@ def test_send_email_uses_notify_api_when_endpoint_empty(mail_config, monkeypatch
     assert kwargs['auth'] == ('met-admin', 'met-admin-pw')
     assert kwargs['data'] == 'grant_type=client_credentials'
     _assert_mail_call(mail_call, NOTIFY_API_URL)
+
+
+@pytest.mark.parametrize('eagle_notify_url', [EAGLE_NOTIFY_URL, ''])
+@pytest.mark.parametrize('options, expected', [({}, 35), ({'timeout': 10}, 10)])
+def test_send_email_timeout_covers_token_and_mail(mail_config, monkeypatch, eagle_notify_url, options, expected):
+    """A given timeout limits both the token request and the mail request; without one, both use CONNECT_TIMEOUT."""
+    monkeypatch.setitem(mail_config.config, 'EAGLE_NOTIFY_EMAIL_ENDPOINT', eagle_notify_url)
+    monkeypatch.setitem(mail_config.config, 'CONNECT_TIMEOUT', 35)
+
+    token_call, mail_call = _send(mail_config, **options)
+
+    assert token_call.kwargs['timeout'] == expected
+    assert mail_call.kwargs['timeout'] == expected
 
 
 def test_send_email_with_a_token_skips_the_token_request(mail_config, monkeypatch):

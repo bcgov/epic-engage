@@ -41,6 +41,8 @@ class SubmissionService:
     """Submission management service."""
 
     otherdateformat = '%Y-%m-%d'
+    # Seconds for the token request and again for the mail; both must fit in the router's 30 second limit.
+    response_email_timeout = 10
 
     @classmethod
     def get(cls, submission_id):
@@ -103,9 +105,10 @@ class SubmissionService:
 
             engagement_settings: EngagementSettingsModel =\
                 EngagementSettingsModel.find_by_id(engagement_id)
-            if engagement_settings:
-                if engagement_settings.send_report:
-                    SubmissionService._send_submission_response_email(participant_id, engagement_id)
+            send_report = engagement_settings and engagement_settings.send_report
+
+        if send_report:
+            SubmissionService._send_submission_response_email(participant_id, engagement_id)
         return submission_result
 
     @classmethod
@@ -414,23 +417,20 @@ class SubmissionService:
 
     @staticmethod
     def _send_submission_response_email(participant_id, engagement_id) -> None:
-        """Send response to survey submission."""
-        participant = ParticipantModel.find_by_id(participant_id)
-        template_id = get_gc_notify_config('SUBMISSION_RESPONSE_EMAIL_TEMPLATE_ID')
-        subject, body, args = SubmissionService._render_submission_response_email_template(engagement_id)
+        """Send response to survey submission. A failure is logged only, as the submission is already saved."""
         try:
+            participant = ParticipantModel.find_by_id(participant_id)
+            template_id = get_gc_notify_config('SUBMISSION_RESPONSE_EMAIL_TEMPLATE_ID')
+            subject, body, args = SubmissionService._render_submission_response_email_template(engagement_id)
             notification.send_email(subject=subject,
                                     email=ParticipantModel.decode_email(
                                         participant.email_address),
                                     html_body=body,
                                     args=args,
-                                    template_id=template_id)
-        except Exception as exc:  # noqa: B902
-            current_app.logger.error(
-                '<Notification for submission response failed', exc)
-            raise BusinessException(
-                error='Error sending submission response notification email.',
-                status_code=HTTPStatus.INTERNAL_SERVER_ERROR) from exc
+                                    template_id=template_id,
+                                    timeout=SubmissionService.response_email_timeout)
+        except Exception:  # noqa: B902 # pylint:disable=broad-except
+            current_app.logger.exception('<Notification for submission response failed')
 
     @staticmethod
     def _render_submission_response_email_template(engagement_id):

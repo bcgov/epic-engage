@@ -119,7 +119,8 @@ class RestService:
         return RestService._invoke('delete', **kwargs)
 
     @staticmethod
-    def get_service_account_token(kc_service_id: str = None, kc_secret: str = None, issuer_url: str = None) -> str:
+    def get_service_account_token(kc_service_id: str = None, kc_secret: str = None, issuer_url: str = None,
+                                  timeout: int = None) -> str:
         """Generate a service account token."""
         kc_service_id = kc_service_id or current_app.config.get('KEYCLOAK_SERVICE_ACCOUNT_ID')
         kc_secret = kc_secret or current_app.config.get('KEYCLOAK_SERVICE_ACCOUNT_SECRET')
@@ -134,13 +135,13 @@ class RestService:
             auth=(kc_service_id, kc_secret),
             headers={'Content-Type': ContentType.FORM_URL_ENCODED.value},
             data='grant_type=client_credentials',
-            timeout=current_app.config.get('CONNECT_TIMEOUT', 60)
+            timeout=timeout or current_app.config.get('CONNECT_TIMEOUT', 60)
         )
         auth_response.raise_for_status()
         return auth_response.json().get('access_token')
 
     @staticmethod
-    def get_access_token_with_password(username, password, client_id, issuer_url):
+    def get_access_token_with_password(username, password, client_id, issuer_url, timeout=None):
         """Generate an access token with password grant."""
         token_url = issuer_url + '/protocol/openid-connect/token'
 
@@ -156,7 +157,7 @@ class RestService:
         }
 
         auth_response = requests.post(
-            token_url, headers=headers, data=data, timeout=current_app.config.get('CONNECT_TIMEOUT', 60)
+            token_url, headers=headers, data=data, timeout=timeout or current_app.config.get('CONNECT_TIMEOUT', 60)
         )
         auth_response.raise_for_status()
 
