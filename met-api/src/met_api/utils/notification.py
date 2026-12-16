@@ -30,11 +30,11 @@ def is_unauthorized(exc):
         and exc.response.status_code == HTTPStatus.UNAUTHORIZED
 
 
-def get_send_email_token(**options):
+def get_send_email_token(timeout=None):
     """Get a token for the configured mail service, so a caller can reuse it across sends."""
     if current_app.config.get('EAGLE_NOTIFY_EMAIL_ENDPOINT'):
-        return get_epic_service_account_token(**options)
-    return RestService.get_service_account_token(**options)
+        return get_epic_service_account_token(timeout=timeout)
+    return RestService.get_service_account_token(timeout=timeout)
 
 
 def send_email(subject, email, html_body, args, template_id, reference=None, token=None, timeout=None):
@@ -46,7 +46,7 @@ def send_email(subject, email, html_body, args, template_id, reference=None, tok
         return
 
     sender = current_app.config.get('MAIL_FROM_ID')
-    service_account_token = token or get_send_email_token(**({'timeout': timeout} if timeout else {}))
+    service_account_token = token or get_send_email_token(timeout=timeout)
     send_email_endpoint = current_app.config.get('EAGLE_NOTIFY_EMAIL_ENDPOINT') or \
         current_app.config.get('NOTIFICATIONS_EMAIL_ENDPOINT')
     payload = {
@@ -69,14 +69,14 @@ def send_email(subject, email, html_body, args, template_id, reference=None, tok
     response.raise_for_status()
 
 
-def get_epic_service_account_token(**options):
+def get_epic_service_account_token(timeout=None):
     """Get a token for the EPIC account used for eagle-api pushes and eagle-notify mail."""
     return RestService.get_access_token_with_password(
         current_app.config.get('EPIC_KEYCLOAK_SERVICE_ACCOUNT_ID'),
         current_app.config.get('EPIC_KEYCLOAK_SERVICE_ACCOUNT_SECRET'),
         current_app.config.get('EPIC_KC_CLIENT_ID'),
         current_app.config.get('EPIC_JWT_OIDC_ISSUER'),
-        **options)
+        timeout=timeout)
 
 
 def is_valid_email(email: str):

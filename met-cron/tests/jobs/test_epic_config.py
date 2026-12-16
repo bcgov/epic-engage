@@ -111,7 +111,8 @@ def test_update_project_info_puts_with_job_config(load_config):
 
     assert ok is True
     rest.get_access_token_with_password.assert_called_once_with(
-        'engage-sa', 'not-a-real-value', 'eagle-client', 'https://login.example/auth/realms/eao-epic')
+        'engage-sa', 'not-a-real-value', 'eagle-client', 'https://login.example/auth/realms/eao-epic',
+        timeout=None)
     rest.put.assert_called_once_with(endpoint='https://eagle.example/api/commentperiod/cp-1', token='token',
                                      data={'isMet': True}, raise_for_status=False)
 
