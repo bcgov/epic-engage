@@ -138,7 +138,8 @@ const updateUser = async () => {
 };
 
 const getAssignedEngagements = async (externalId: string, roles: string[]) => {
-    if (roles.includes(USER_ROLES.VIEW_PRIVATE_ENGAGEMENTS) || !externalId) {
+    // met-api refuses this lookup without a role, which would fail the login before NoAccess renders
+    if (roles.length === 0 || roles.includes(USER_ROLES.VIEW_PRIVATE_ENGAGEMENTS) || !externalId) {
         return [];
     }
     try {
