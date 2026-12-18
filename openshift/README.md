@@ -306,8 +306,8 @@ No read below prints a secret value.
 1. Switch both apps in one go.
 
     ```bash
-    oc patch cm met-api -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":"https://epic-notify-api-prod.azurewebsites.net/api/messages","CLOSED_ENGAGEMENT_REJECTED_EMAIL_TEMPLATE_ID":"e942dea1-094e-4021-9aac-21a0ac1f240d"}}'
-    oc patch cm met-cron -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":"https://epic-notify-api-prod.azurewebsites.net/api/messages"}}'
+    oc patch cm met-api -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":"https://epic-notify-api-fc-prod.azurewebsites.net/api/messages","CLOSED_ENGAGEMENT_REJECTED_EMAIL_TEMPLATE_ID":"e942dea1-094e-4021-9aac-21a0ac1f240d"}}'
+    oc patch cm met-cron -n c72cba-prod --type merge -p '{"data":{"EAGLE_NOTIFY_EMAIL_ENDPOINT":"https://epic-notify-api-fc-prod.azurewebsites.net/api/messages"}}'
     oc rollout restart deployment/met-api deployment/met-cron -n c72cba-prod
     oc rollout status deployment/met-api -n c72cba-prod
     oc rollout status deployment/met-cron -n c72cba-prod
