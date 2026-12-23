@@ -11,12 +11,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""All of the configuration for the service is captured here.
+"""All service configuration, loaded into the Flask config.
 
-All items are loaded,
-or have Constants defined here that are loaded into the Flask configuration.
-All modules and lookups get their configuration from the Flask config,
-rather than reading environment variables directly or by accessing this configuration directly.
+Modules read settings from the Flask config, not from environment variables or this module.
 """
 
 import os
@@ -33,9 +30,7 @@ load_dotenv(find_dotenv())
 def _positive_int_from_env(name: str, default: int) -> int:
     """Read a positive int from the environment, falling back to default.
 
-    Falls back when the variable is unset, empty, non-numeric or non-positive,
-    so a blank or mistyped value degrades to a safe timeout instead of raising
-    at import time and preventing the app from starting.
+    Unset, empty, non-numeric or non-positive values fall back instead of raising at import and blocking startup.
     """
     try:
         value = int(os.getenv(name, ''))
@@ -254,12 +249,8 @@ class _Config():  # pylint: disable=too-few-public-methods
     # Timezone in BC
     LEGISLATIVE_TIMEZONE = os.getenv('LEGISLATIVE_TIMEZONE', 'America/Vancouver')
 
-    # Timeout, in seconds, on outbound HTTP calls (notify-api, Keycloak, CDOGS, S3).
-    # Sized for the slowest upstream: CDOGS document generation, and notify-api,
-    # whose own CHES chain can take up to 30s. Deliberately above that 30s so a
-    # real upstream error surfaces here rather than us timing out first, and well
-    # under the 60s gunicorn worker timeout so the request fails cleanly instead
-    # of the worker being killed mid-request.
+    # Outbound HTTP timeout in seconds (notify-api, Keycloak, CDOGS, S3). Above CDOGS generation and notify-api's
+    # 30s CHES chain so upstream errors surface, under the 60s gunicorn worker timeout so requests fail cleanly.
     CONNECT_TIMEOUT = _positive_int_from_env('CONNECT_TIMEOUT', 35)
 
     # Rate limiting (Flask-Limiter) for public endpoints
