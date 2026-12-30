@@ -1,6 +1,7 @@
 import React, { FormEvent, useState } from 'react';
 import { Grid, Checkbox, TextField, FormControl, FormControlLabel, FormHelperText, Stack, Link } from '@mui/material';
 import { EmailPanelProps } from './types';
+import { useAppTranslation } from 'hooks';
 import {
     MetLabel,
     modalStyle,
@@ -16,6 +17,8 @@ import { INTERNAL_EMAIL_DOMAIN } from 'constants/emailVerification';
 import { EngagementVisibility } from 'constants/engagementVisibility';
 
 const EmailPanel = ({ email, checkEmail, handleClose, updateEmail, isSaving, visibility }: EmailPanelProps) => {
+    const { t: translate } = useAppTranslation();
+    const contactEmail = translate('privacyContact.email');
     const [checked, setChecked] = useState(false);
     const [emailFormError, setEmailFormError] = useState({
         terms: false,
@@ -90,11 +93,9 @@ const EmailPanel = ({ email, checkEmail, handleClose, updateEmail, isSaving, vis
                         `}
                         <br />
                         <br />
-                        {
-                            'If you have any questions about the collection, use and disclosure of your personal information,\
-                            please contact the Director of Digital Services at '
-                        }
-                        <Link href="mailto:Sid.Tobias@gov.bc.ca">Sid.Tobias@gov.bc.ca</Link>
+                        If you have any questions about the collection, use and disclosure of your personal information,
+                        please contact {translate('privacyContact.title')}, at{' '}
+                        <Link href={`mailto:${contactEmail}`}>{contactEmail}</Link>
                     </MetDisclaimer>
                 </Grid>
                 <Grid
