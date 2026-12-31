@@ -25,5 +25,9 @@
                 "threatContactEmail": "email@gov.bc.ca"
             }
         }
+    },
+    "privacyContact": {
+        "title": "the Director of Digital Services",
+        "email": "email@gov.bc.ca"
     }
 }

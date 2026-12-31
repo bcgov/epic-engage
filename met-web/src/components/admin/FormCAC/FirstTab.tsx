@@ -46,7 +46,7 @@ export const FirstTab: React.FC = () => {
         setTabValue(TAB_TWO);
     };
 
-    const contactEmail = translate('cacForm.contactEmail');
+    const contactEmail = translate('privacyContact.email');
 
     return (
         <Grid container spacing={2}>
@@ -98,7 +98,7 @@ export const FirstTab: React.FC = () => {
                 Personal information is collected under Section 26(c) of the Freedom of Information and Protection of
                 Privacy Act, for the purpose of participating in the Community Advisory Committee conducted by the
                 Environmental Assessment Office. If you have any questions about the collection, use and disclosure of
-                your personal information, please contact {translate('cacForm.contactTitle')} at{' '}
+                your personal information, please contact {translate('privacyContact.title')}, at{' '}
                 <Link href={`mailto:${contactEmail}`}>{contactEmail}</Link>.
             </Grid>
 

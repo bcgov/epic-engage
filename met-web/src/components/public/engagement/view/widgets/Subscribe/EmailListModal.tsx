@@ -2,7 +2,7 @@ import React, { useState, useContext } from 'react';
 import { MetLabel, MetParagraph } from 'components/shared/common';
 import { EngagementViewContext } from '../../EngagementViewContext';
 import { Grid, Link, Typography, Box, RadioGroup, Radio, FormControlLabel, useMediaQuery, Theme } from '@mui/material';
-import { useAppDispatch, useAppSelector } from 'hooks';
+import { useAppDispatch, useAppSelector, useAppTranslation } from 'hooks';
 import { openNotificationModal } from 'services/notificationModalService/notificationModalSlice';
 import SubscribeEmailModal from 'components/public/engagement/view/widgets/Subscribe/SubscribeEmailModal';
 import { createSubscribeEmailVerification } from 'services/emailVerificationService';
@@ -13,6 +13,8 @@ import { TenantState } from 'redux/slices/tenantSlice';
 import { Palette } from 'styles/Theme';
 
 const EmailListModal = ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
+    const { t: translate } = useAppTranslation();
+    const contactEmail = translate('privacyContact.email');
     const dispatch = useAppDispatch();
     const isSmallScreen: boolean = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
     const { savedEngagement, engagementMetadata } = useContext(EngagementViewContext);
@@ -134,8 +136,8 @@ const EmailListModal = ({ open, setOpen }: { open: boolean; setOpen: (open: bool
                     </Typography>
                     <Typography sx={{ fontSize: '0.8rem', mb: 1 }}>
                         If you have any questions about the collection, use and disclosure of your personal information,
-                        please contact the Director of Digital Services at{' '}
-                        <Link href="mailto:Sid.Tobias@gov.bc.ca">Sid.Tobias@gov.bc.ca</Link>
+                        please contact {translate('privacyContact.title')}, at{' '}
+                        <Link href={`mailto:${contactEmail}`}>{contactEmail}</Link>
                     </Typography>
                 </Box>
             }

@@ -12,8 +12,20 @@ import {
 import EmailListModal from 'components/public/engagement/view/widgets/Subscribe/EmailListModal';
 import { openEngagement } from '../factory';
 import { SubmissionStatus } from 'constants/engagementStatus';
+import mockLocale from 'locales/en/eao.json';
 
 jest.mock('axios');
+// Values come from the real locale file. An unknown key comes back as itself, as i18next does.
+jest.mock('hooks', () => ({
+    ...jest.requireActual('hooks'),
+    useAppTranslation: () => ({
+        t: (key: string) =>
+            new Map([
+                ['privacyContact.title', mockLocale.privacyContact.title],
+                ['privacyContact.email', mockLocale.privacyContact.email],
+            ]).get(key) ?? key,
+    }),
+}));
 jest.mock('services/emailVerificationService', () => ({
     createSubscribeEmailVerification: jest.fn(),
 }));
@@ -88,6 +100,14 @@ describe('EmailListModal - render', () => {
     test('renders terms and conditions checkbox', () => {
         renderEmailListModal();
         expect(screen.getByText('I agree to the terms and conditions above.')).toBeInTheDocument();
+    });
+
+    test('renders the privacy contact from the locale file', () => {
+        renderEmailListModal();
+        const { title, email } = mockLocale.privacyContact;
+        const link = screen.getByRole('link', { name: email });
+        expect(link).toHaveAttribute('href', `mailto:${email}`);
+        expect(link.parentElement).toHaveTextContent(`please contact ${title}, at ${email}`);
     });
 
     test('does not render when open is false', () => {

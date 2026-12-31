@@ -26,8 +26,8 @@
             }
         }
     },
-    "cacForm": {
-        "contactTitle": "the Director of Digital Services",
-        "contactEmail": "Sid.Tobias@gov.bc.ca"
+    "privacyContact": {
+        "title": "the Director of Digital Services",
+        "email": "Geoff.L.McDonald@gov.bc.ca"
     }
 }
